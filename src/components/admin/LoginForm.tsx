@@ -75,13 +75,6 @@ export default function LoginForm() {
             <p className="text-gray-400 text-sm mt-1">⚽ Football Match Voting System</p>
           </div>
 
-          {/* Hint */}
-          <div className="mb-6 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-            <p className="text-xs text-emerald-300 text-center">
-              💡 Demo: <span className="font-mono font-bold">admin</span> / <span className="font-mono font-bold">12345</span>
-            </p>
-          </div>
-
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               label="Tên đăng nhập"
