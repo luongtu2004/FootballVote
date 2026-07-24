@@ -107,4 +107,14 @@
   input[type="number"] {
     -moz-appearance: textfield;
   }
+
+  /* Fix iOS Safari datetime-local overflow */
+  input[type="datetime-local"] {
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
