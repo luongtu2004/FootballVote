@@ -25,14 +25,14 @@ export default function Input({
   const inputId = id || label?.toLowerCase().replace(/\s+/g, '-');
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 w-full min-w-0">
       {label && (
         <label htmlFor={inputId} className="text-sm font-medium text-gray-300">
           {label}
           {required && <span className="ml-1 text-red-400">*</span>}
         </label>
       )}
-      <div className="relative">
+      <div className="relative w-full min-w-0">
         {leftIcon && (
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
             {leftIcon}
