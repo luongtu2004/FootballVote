@@ -56,10 +56,23 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
   const [language, setLanguage] = useState(match?.language || 'vi');
   const [status, setStatus] = useState(match?.status || 'active');
 
-  const [fieldCost, setFieldCost] = useState(String(match?.costs.fieldCost || 500000));
-  const [jerseysCost, setJerseysCost] = useState(String(match?.costs.jerseysCost || 0));
-  const [ballCost, setBallCost] = useState(String(match?.costs.ballCost || 0));
-  const [otherCosts, setOtherCosts] = useState(String(match?.costs.otherCosts || 0));
+  const formatInitialCost = (val: number | undefined, defaultVal: number) => {
+    const num = val ?? defaultVal;
+    return num ? num.toLocaleString('vi-VN') : '';
+  };
+
+  const [fieldCost, setFieldCost] = useState(formatInitialCost(match?.costs.fieldCost, 500000));
+  const [jerseysCost, setJerseysCost] = useState(formatInitialCost(match?.costs.jerseysCost, 0));
+  const [ballCost, setBallCost] = useState(formatInitialCost(match?.costs.ballCost, 0));
+  const [otherCosts, setOtherCosts] = useState(formatInitialCost(match?.costs.otherCosts, 0));
+
+  const formatAmountInput = (val: string) => {
+    const digits = val.replace(/\D/g, '');
+    if (!digits) return '';
+    return parseInt(digits, 10).toLocaleString('vi-VN');
+  };
+
+  const parseAmount = (val: string) => parseInt(val.replace(/\D/g, '') || '0', 10);
 
   const [bankName, setBankName] = useState(match?.payment.bankName || '');
   const [bankCode, setBankCode] = useState(match?.payment.bankCode || 'MB');
@@ -82,10 +95,10 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
   };
 
   const totalCost =
-    (Number(fieldCost) || 0) +
-    (Number(jerseysCost) || 0) +
-    (Number(ballCost) || 0) +
-    (Number(otherCosts) || 0);
+    parseAmount(fieldCost) +
+    parseAmount(jerseysCost) +
+    parseAmount(ballCost) +
+    parseAmount(otherCosts);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('auth_token');
@@ -139,10 +152,10 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
     const payload = {
       name, datetime: new Date(datetime).toISOString(), location, language, status,
       costs: {
-        fieldCost: Number(fieldCost) || 0,
-        jerseysCost: Number(jerseysCost) || 0,
-        ballCost: Number(ballCost) || 0,
-        otherCosts: Number(otherCosts) || 0,
+        fieldCost: parseAmount(fieldCost),
+        jerseysCost: parseAmount(jerseysCost),
+        ballCost: parseAmount(ballCost),
+        otherCosts: parseAmount(otherCosts),
       },
       payment: { bankName, bankCode, accountNumber, accountHolder, customQrImage },
       branding: { primaryColor, secondaryColor, logoUrl },
@@ -231,14 +244,14 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
         {openSections.costs && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              <Input label="Giá sân (VNĐ)" id="field-cost" type="number" min="0" step="1000"
-                value={fieldCost} onChange={(e) => setFieldCost(e.target.value)} placeholder="500000" />
-              <Input label="Giá áo đá (VNĐ)" id="jerseys-cost" type="number" min="0" step="1000"
-                value={jerseysCost} onChange={(e) => setJerseysCost(e.target.value)} placeholder="0" />
-              <Input label="Giá bóng (VNĐ)" id="ball-cost" type="number" min="0" step="1000"
-                value={ballCost} onChange={(e) => setBallCost(e.target.value)} placeholder="0" />
-              <Input label="Phụ phí khác (VNĐ)" id="other-costs" type="number" min="0" step="1000"
-                value={otherCosts} onChange={(e) => setOtherCosts(e.target.value)} placeholder="0" />
+              <Input label="Giá sân (VNĐ)" id="field-cost" type="text"
+                value={fieldCost} onChange={(e) => setFieldCost(formatAmountInput(e.target.value))} placeholder="500.000" />
+              <Input label="Giá áo đá (VNĐ)" id="jerseys-cost" type="text"
+                value={jerseysCost} onChange={(e) => setJerseysCost(formatAmountInput(e.target.value))} placeholder="0" />
+              <Input label="Giá bóng (VNĐ)" id="ball-cost" type="text"
+                value={ballCost} onChange={(e) => setBallCost(formatAmountInput(e.target.value))} placeholder="0" />
+              <Input label="Phụ phí khác (VNĐ)" id="other-costs" type="text"
+                value={otherCosts} onChange={(e) => setOtherCosts(formatAmountInput(e.target.value))} placeholder="0" />
             </div>
             <div className="flex items-center justify-between p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
               <span className="text-sm text-emerald-300 font-medium">💰 Tổng chi phí:</span>
