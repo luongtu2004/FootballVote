@@ -12,16 +12,18 @@ import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import { toast } from '@/components/ui/Toast';
 import MatchForm from './MatchForm';
-import type { Match } from '@/lib/types';
+import type { Match, MatchWithParticipants } from '@/lib/types';
 import { formatDateTime, formatVND, getMatchVoteUrl } from '@/lib/utils';
+import { CheckCircle2, Circle } from 'lucide-react';
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [matches, setMatches] = useState<Match[]>([]);
+  const [matches, setMatches] = useState<MatchWithParticipants[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editMatch, setEditMatch] = useState<Match | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
 
   const getAuthHeaders = useCallback(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : '';
@@ -92,6 +94,28 @@ export default function AdminDashboard() {
     const url = getMatchVoteUrl(matchId);
     navigator.clipboard.writeText(url);
     toast.success('Đã sao chép link vote!');
+  };
+
+  const handleTogglePaid = async (matchId: string, participantId: string) => {
+    try {
+      const res = await fetch(`/api/admin/matches/${matchId}/participants/${participantId}`, {
+        method: 'PATCH',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_paid' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMatches(prev => prev.map(m => {
+          if (m.id !== matchId) return m;
+          return {
+            ...m,
+            participants: m.participants.map(p => p.id === participantId ? data.data : p)
+          };
+        }));
+      }
+    } catch {
+      toast.error('Lỗi khi cập nhật trạng thái');
+    }
   };
 
   const activeCount = matches.filter((m) => m.status === 'active').length;
@@ -199,9 +223,7 @@ export default function AdminDashboard() {
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-gray-800/50 border border-gray-700/30 mb-4">
                     <span className="text-xs text-gray-400">Tổng chi phí:</span>
                     <span className="text-sm font-bold text-emerald-400">
-                      {formatVND(
-                        match.costs.fieldCost + match.costs.jerseysCost + match.costs.ballCost + match.costs.otherCosts
-                      )}
+                      {formatVND(match.totalCost)}
                     </span>
                     <span className="text-xs text-gray-500 ml-auto">
                       {match.payment.bankCode} • {match.payment.accountHolder || '—'}
@@ -209,7 +231,7 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 mb-4">
                     <Button size="sm" variant="ghost" onClick={() => copyLink(match.id)} leftIcon={<Copy size={13} />}>
                       Copy link
                     </Button>
@@ -229,6 +251,52 @@ export default function AdminDashboard() {
                       Xóa
                     </Button>
                   </div>
+
+                  {/* Participants Section */}
+                  <div className="border-t border-gray-800/50 pt-4">
+                    <div 
+                      className="flex items-center justify-between cursor-pointer hover:bg-gray-800/30 p-2 -mx-2 rounded-lg transition-colors"
+                      onClick={() => setExpandedMatchId(expandedMatchId === match.id ? null : match.id)}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Users size={16} className="text-gray-400" />
+                        <span className="font-semibold text-sm">Danh sách đăng ký</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-gray-400">Đã đóng:</span>
+                        <span className="font-bold text-emerald-400">
+                          {match.participants.filter(p => p.hasPaid).length}/{match.participants.length}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    {expandedMatchId === match.id && (
+                      <div className="mt-3 space-y-2">
+                        {match.participants.length === 0 ? (
+                          <p className="text-xs text-gray-500 text-center py-2">Chưa có người đăng ký</p>
+                        ) : (
+                          <ul className="space-y-1">
+                            {match.participants.map(p => (
+                              <li key={p.id} className="flex items-center justify-between p-2 rounded-lg bg-gray-800/40 border border-gray-700/30">
+                                <span className="text-sm font-medium">{p.name}</span>
+                                <button
+                                  onClick={() => handleTogglePaid(match.id, p.id)}
+                                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                                    p.hasPaid 
+                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
+                                      : 'bg-gray-700 text-gray-300 border border-gray-600 hover:bg-gray-600'
+                                  }`}
+                                >
+                                  {p.hasPaid ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                                  {p.hasPaid ? 'Đã thu' : 'Chưa thu'}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </Card>
               ))}
             </div>
@@ -239,8 +307,8 @@ export default function AdminDashboard() {
       {/* Create Modal */}
       <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="✨ Tạo trận đấu mới" size="lg">
         <MatchForm
-          onSuccess={(match) => {
-            setMatches((prev) => [match, ...prev]);
+          onSuccess={() => {
+            fetchMatches();
             setIsCreateOpen(false);
           }}
           onCancel={() => setIsCreateOpen(false)}
@@ -252,8 +320,8 @@ export default function AdminDashboard() {
         {editMatch && (
           <MatchForm
             match={editMatch}
-            onSuccess={(updated) => {
-              setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+            onSuccess={() => {
+              fetchMatches();
               setEditMatch(null);
             }}
             onCancel={() => setEditMatch(null)}

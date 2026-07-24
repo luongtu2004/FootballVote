@@ -135,6 +135,16 @@ export function removeParticipant(matchId: string, participantId: string): boole
   return true;
 }
 
+export function toggleParticipantPaid(matchId: string, participantId: string): Participant | null {
+  const participants = getParticipantStore().get(matchId);
+  if (!participants) return null;
+  const p = participants.find((p) => p.id === participantId);
+  if (!p) return null;
+  p.hasPaid = !p.hasPaid;
+  getParticipantStore().set(matchId, participants);
+  return p;
+}
+
 // ── Cost Calculations ─────────────────────────────────────────
 
 export function calculateCosts(match: Match, participantCount: number) {

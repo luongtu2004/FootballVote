@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
-import { getAllMatches, createMatch } from '@/lib/store';
-import type { ApiResponse, Match } from '@/lib/types';
+import { getAllMatches, createMatch, getParticipants, calculateCosts } from '@/lib/store';
+import type { ApiResponse, Match, MatchWithParticipants } from '@/lib/types';
 
 // GET /api/admin/matches - List all matches
 export async function GET() {
   try {
     const matches = getAllMatches();
-    return NextResponse.json<ApiResponse<Match[]>>({ success: true, data: matches });
+    const data: MatchWithParticipants[] = matches.map(match => {
+      const participants = getParticipants(match.id);
+      const { totalCost, costPerPerson } = calculateCosts(match, participants.length);
+      return { ...match, participants, totalCost, costPerPerson };
+    });
+    return NextResponse.json<ApiResponse<MatchWithParticipants[]>>({ success: true, data });
   } catch {
     return NextResponse.json<ApiResponse<null>>(
       { success: false, error: 'Failed to fetch matches' },

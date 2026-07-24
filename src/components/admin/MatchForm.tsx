@@ -183,7 +183,7 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 p-6">
+    <form onSubmit={handleSubmit} className="space-y-4 p-6" autoComplete="off">
       {/* Basic Info */}
       <Card padding="md">
         <SectionToggle label="Thông tin trận đấu" sectionKey="basic" icon={<Calendar size={16} />} />

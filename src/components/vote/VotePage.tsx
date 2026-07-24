@@ -153,8 +153,8 @@ export default function VotePage({ matchId }: VotePageProps) {
         accountName: matchData.payment.accountHolder,
       })
     : null;
-  // Show QR section if there's any QR to display (custom or auto) AND there's participant data
-  const shouldShowPayment = hasPaymentInfo && matchData.participants.length > 0;
+  // Show QR section ONLY after the user registers
+  const shouldShowPayment = hasPaymentInfo && showQR && registeredSelf;
 
   return (
     <div className="min-h-screen bg-gray-950 text-white" style={{ '--primary': primaryColor, '--secondary': secondaryColor } as React.CSSProperties}>
@@ -428,12 +428,6 @@ export default function VotePage({ matchId }: VotePageProps) {
                 )}
               </div>
 
-              {/* Prompt to register to see QR */}
-              {!registeredSelf && !isClosed && (
-                <p className="text-center text-xs text-gray-500 pt-1">
-                  ✨ Đăng ký tham gia để xem nội dung chuyển khoản của bạn
-                </p>
-              )}
             </div>
           </div>
         )}
