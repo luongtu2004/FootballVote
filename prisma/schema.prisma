@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Match {
+  id            String   @id @default(uuid())
+  name          String
+  datetime      DateTime
+  location      String
+  
+  // Costs
+  fieldCost     Int      @default(0)
+  jerseysCost   Int      @default(0)
+  ballCost      Int      @default(0)
+  otherCosts    Int      @default(0)
+  
+  // Payment
+  bankName      String   @default("")
+  accountNumber String   @default("")
+  accountHolder String   @default("")
+  bankCode      String   @default("")
+  customQrImage String?  @db.Text
+  
+  // Branding
+  primaryColor  String   @default("#10b981")
+  secondaryColor String  @default("#059669")
+  logoUrl       String   @default("")
+  
+  language      String   @default("vi")
+  status        String   @default("active")
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  participants  Participant[]
+}
+
+model Participant {
+  id           String   @id @default(uuid())
+  matchId      String
+  name         String
+  hasPaid      Boolean  @default(false)
+  registeredAt DateTime @default(now())
+
+  match        Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, name])
+}

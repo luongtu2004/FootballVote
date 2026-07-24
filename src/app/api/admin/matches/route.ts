@@ -5,14 +5,16 @@ import type { ApiResponse, Match, MatchWithParticipants } from '@/lib/types';
 // GET /api/admin/matches - List all matches
 export async function GET() {
   try {
-    const matches = getAllMatches();
-    const data: MatchWithParticipants[] = matches.map(match => {
-      const participants = getParticipants(match.id);
-      const { totalCost, costPerPerson } = calculateCosts(match, participants.length);
-      return { ...match, participants, totalCost, costPerPerson };
-    });
+    const matches = await getAllMatches();
+    const data: MatchWithParticipants[] = await Promise.all(
+      matches.map(async (match) => {
+        const participants = await getParticipants(match.id);
+        const { totalCost, costPerPerson } = calculateCosts(match, participants.length);
+        return { ...match, participants, totalCost, costPerPerson };
+      })
+    );
     return NextResponse.json<ApiResponse<MatchWithParticipants[]>>({ success: true, data });
-  } catch {
+  } catch (error) {
     return NextResponse.json<ApiResponse<null>>(
       { success: false, error: 'Failed to fetch matches' },
       { status: 500 }
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const match = createMatch({
+    const match = await createMatch({
       name,
       datetime,
       location,

@@ -13,7 +13,7 @@ export async function PATCH(
     const { action } = body;
 
     if (action === 'toggle_paid') {
-      const participant = toggleParticipantPaid(id, participantId);
+      const participant = await toggleParticipantPaid(id, participantId);
       if (participant) {
         return NextResponse.json<ApiResponse<Participant>>({ success: true, data: participant });
       }
@@ -38,7 +38,7 @@ export async function DELETE(
 ) {
   try {
     const { id, participantId } = await params;
-    const success = removeParticipant(id, participantId);
+    const success = await removeParticipant(id, participantId);
     
     if (success) {
       return NextResponse.json<ApiResponse<null>>({ success: true, data: null });

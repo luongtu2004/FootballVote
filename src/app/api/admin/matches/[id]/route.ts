@@ -9,14 +9,14 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const match = getMatchById(id);
+    const match = await getMatchById(id);
     if (!match) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: 'Match not found' },
         { status: 404 }
       );
     }
-    const participants = getParticipants(id);
+    const participants = await getParticipants(id);
     const { totalCost, costPerPerson } = calculateCosts(match, participants.length);
     const data: MatchWithParticipants = { ...match, participants, totalCost, costPerPerson };
     return NextResponse.json<ApiResponse<MatchWithParticipants>>({ success: true, data });
@@ -36,7 +36,7 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await request.json();
-    const updated = updateMatch(id, body);
+    const updated = await updateMatch(id, body);
     if (!updated) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: 'Match not found' },
@@ -59,7 +59,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const deleted = deleteMatch(id);
+    const deleted = await deleteMatch(id);
     if (!deleted) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: 'Match not found' },

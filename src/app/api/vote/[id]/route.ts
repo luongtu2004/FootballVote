@@ -9,14 +9,14 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const match = getMatchById(id);
+    const match = await getMatchById(id);
     if (!match) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: 'Match not found' },
         { status: 404 }
       );
     }
-    const participants = getParticipants(id);
+    const participants = await getParticipants(id);
     const { totalCost, costPerPerson } = calculateCosts(match, participants.length);
     const data: MatchWithParticipants = { ...match, participants, totalCost, costPerPerson };
     return NextResponse.json<ApiResponse<MatchWithParticipants>>({ success: true, data });
@@ -35,7 +35,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const match = getMatchById(id);
+    const match = await getMatchById(id);
     if (!match) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: 'Match not found' },
@@ -59,7 +59,7 @@ export async function POST(
       );
     }
 
-    const participant = addParticipant(id, name);
+    const participant = await addParticipant(id, name);
     if (!participant) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: 'Name already exists or registration failed' },
@@ -68,7 +68,7 @@ export async function POST(
     }
 
     // Return updated match data with new participant
-    const participants = getParticipants(id);
+    const participants = await getParticipants(id);
     const { totalCost, costPerPerson } = calculateCosts(match, participants.length);
 
     return NextResponse.json<ApiResponse<{ participant: Participant; totalCost: number; costPerPerson: number; participantCount: number }>>(
