@@ -183,7 +183,7 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 p-6" autoComplete="off">
+    <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6" autoComplete="off">
       {/* Basic Info */}
       <Card padding="md">
         <SectionToggle label="Thông tin trận đấu" sectionKey="basic" icon={<Calendar size={16} />} />
@@ -230,7 +230,7 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
         <SectionToggle label="Cấu hình Chi phí" sectionKey="costs" icon={<DollarSign size={16} />} />
         {openSections.costs && (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
               <Input label="Giá sân (VNĐ)" id="field-cost" type="number" min="0" step="1000"
                 value={fieldCost} onChange={(e) => setFieldCost(e.target.value)} placeholder="500000" />
               <Input label="Giá áo đá (VNĐ)" id="jerseys-cost" type="number" min="0" step="1000"
@@ -313,7 +313,7 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
 
                 {customQrImage ? (
                   /* Preview uploaded image */
-                  <div className="flex flex-col sm:flex-row gap-4 items-start">
+                  <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start text-center sm:text-left">
                     <div className="flex-shrink-0">
                       <div className="relative group inline-block">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -354,7 +354,7 @@ export default function MatchForm({ match, onSuccess, onCancel }: MatchFormProps
                         </div>
                       </div>
 
-                      <div className="flex gap-2 flex-wrap">
+                      <div className="flex gap-2 justify-center sm:justify-start flex-wrap">
                         <button
                           type="button"
                           onClick={() => qrFileInputRef.current?.click()}
