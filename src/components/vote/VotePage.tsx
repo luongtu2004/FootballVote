@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import {
   Users, Clock, MapPin, DollarSign, Share2,
-  CheckCircle, Loader2, QrCode, ChevronDown, ChevronUp, Trophy, Shirt
+  CheckCircle, Loader2, QrCode, ChevronDown, ChevronUp, Trophy, Shirt, X, Banknote
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import Button from '@/components/ui/Button';
@@ -25,6 +25,8 @@ export default function VotePage({ matchId }: VotePageProps) {
   const [registeredSelf, setRegisteredSelf] = useState<Participant | null>(null);
   const [showQR, setShowQR] = useState(false);
   const [showCostBreakdown, setShowCostBreakdown] = useState(true);
+  const [paymentModal, setPaymentModal] = useState<Participant | null>(null);
+  const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const pollRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -117,6 +119,37 @@ export default function VotePage({ matchId }: VotePageProps) {
     }
   };
 
+  const handleConfirmPayment = async (participant: Participant) => {
+    setIsConfirmingPayment(true);
+    try {
+      const res = await fetch(`/api/vote/${matchId}/participants/${participant.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'confirm_paid' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success('✅ Đã xác nhận chuyển khoản! Admin sẽ kiểm tra.');
+        setMatchData(prev => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            participants: prev.participants.map(p =>
+              p.id === participant.id ? { ...p, hasPaid: true } : p
+            ),
+          };
+        });
+        setPaymentModal(prev => prev ? { ...prev, hasPaid: true } : prev);
+      } else {
+        toast.error('Lỗi xác nhận thanh toán!');
+      }
+    } catch {
+      toast.error('Lỗi kết nối!');
+    } finally {
+      setIsConfirmingPayment(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-950 flex items-center justify-center">
@@ -146,12 +179,12 @@ export default function VotePage({ matchId }: VotePageProps) {
   const hasCustomQr = !!matchData.payment.customQrImage;
   const vietQRUrl = !hasCustomQr && hasPaymentInfo
     ? generateVietQRUrl({
-        bankCode: matchData.payment.bankCode,
-        accountNumber: matchData.payment.accountNumber,
-        amount: matchData.costPerPerson,
-        description: generateTransferNote(matchData.name, registeredSelf?.name || matchData.name),
-        accountName: matchData.payment.accountHolder,
-      })
+      bankCode: matchData.payment.bankCode,
+      accountNumber: matchData.payment.accountNumber,
+      amount: matchData.costPerPerson,
+      description: generateTransferNote(matchData.name, registeredSelf?.name || matchData.name),
+      accountName: matchData.payment.accountHolder,
+    })
     : null;
   // Show QR section ONLY after the user registers
   const shouldShowPayment = hasPaymentInfo && showQR && registeredSelf;
@@ -336,11 +369,10 @@ export default function VotePage({ matchId }: VotePageProps) {
                 Thanh toán
               </h3>
               {/* QR source badge */}
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                hasCustomQr
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${hasCustomQr
                   ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                   : 'bg-blue-500/15 text-blue-300 border-blue-500/30'
-              }`}>
+                }`}>
                 {hasCustomQr ? '📷 QR từ NH' : '⚡ VietQR tự động'}
               </span>
             </div>
@@ -452,38 +484,52 @@ export default function VotePage({ matchId }: VotePageProps) {
             </div>
           ) : (
             <ul className="divide-y divide-gray-700/30">
-              {matchData.participants.map((p, idx) => (
-                <li key={p.id}
-                  className={`flex items-center justify-between px-5 py-3.5 transition-colors
-                    ${registeredSelf?.id === p.id ? 'bg-emerald-500/5' : 'hover:bg-gray-800/30'}`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 text-white"
-                      style={{ background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})` }}>
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <p className="text-sm font-medium text-white">
-                        {p.name}
-                        {registeredSelf?.id === p.id && (
-                          <span className="ml-2 text-xs px-1.5 py-0.5 rounded-full" style={{ backgroundColor: primaryColor + '20', color: primaryColor }}>
-                            Bạn
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {new Date(p.registeredAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                      </p>
+              {matchData.participants.map((p, idx) => {
+                const isSelf = registeredSelf?.id === p.id;
+                return (
+                  <li
+                    key={p.id}
+                    className={`flex items-center justify-between px-5 py-3.5 transition-all cursor-pointer group
+                      ${isSelf ? 'bg-emerald-500/5' : 'hover:bg-gray-800/40'}`}
+                    onClick={() => setPaymentModal(p)}
+                    title="Bấm để xem thông tin thanh toán"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 text-white"
+                        style={{ background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})` }}>
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium text-white flex items-center gap-2">
+                          {p.name}
+                          {isSelf && (
+                            <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ backgroundColor: primaryColor + '20', color: primaryColor }}>
+                              Bạn
+                            </span>
+                          )}
+                          {p.hasPaid && (
+                            <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                              <CheckCircle size={10} /> Đã thanh toán
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {new Date(p.registeredAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold" style={{ color: primaryColor }}>
-                      {formatVND(matchData.costPerPerson)}
-                    </p>
-                    <p className="text-xs text-gray-500">mỗi người</p>
-                  </div>
-                </li>
-              ))}
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="text-sm font-bold" style={{ color: primaryColor }}>
+                          {formatVND(matchData.costPerPerson)}
+                        </p>
+                        <p className="text-xs text-gray-500 group-hover:text-gray-400 transition-colors">Bấm để TT</p>
+                      </div>
+                      <Banknote size={16} className="text-gray-600 group-hover:text-emerald-400 transition-colors flex-shrink-0" />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -493,6 +539,138 @@ export default function VotePage({ matchId }: VotePageProps) {
           ⚽ Powered by FootballVote • Cập nhật tự động mỗi 10 giây
         </p>
       </div>
+
+      {/* ── Payment Modal (click on name) ── */}
+      {paymentModal && matchData && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setPaymentModal(null); }}
+        >
+          {/* Backdrop */}
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setPaymentModal(null)} />
+
+          {/* Modal card */}
+          <div className="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl"
+            style={{ background: 'linear-gradient(145deg, #111827, #0f172a)', border: `1px solid ${primaryColor}40` }}>
+
+            {/* Header */}
+            <div className="px-5 py-4 flex items-center justify-between border-b border-gray-700/40"
+              style={{ background: `linear-gradient(to right, ${primaryColor}18, transparent)` }}>
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center"
+                  style={{ backgroundColor: primaryColor + '25', border: `1px solid ${primaryColor}40` }}>
+                  <QrCode size={16} style={{ color: primaryColor }} />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-white">Thanh toán</p>
+                  <p className="text-xs text-gray-400">{paymentModal.name}</p>
+                </div>
+              </div>
+              <button onClick={() => setPaymentModal(null)}
+                className="w-8 h-8 rounded-xl flex items-center justify-center bg-gray-800/60 hover:bg-gray-700/60 transition-colors">
+                <X size={15} className="text-gray-400" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Amount highlight */}
+              <div className="text-center py-3 rounded-2xl" style={{ background: `linear-gradient(135deg, ${primaryColor}20, ${primaryColor}10)`, border: `1px solid ${primaryColor}30` }}>
+                <p className="text-xs text-gray-400 mb-1">Số tiền cần chuyển</p>
+                <p className="text-3xl font-black" style={{ color: primaryColor }}>{formatVND(matchData.costPerPerson)}</p>
+              </div>
+
+              {/* QR image */}
+              {(matchData.payment.customQrImage || (matchData.payment.bankCode && matchData.payment.accountNumber)) && (
+                <div className="flex justify-center">
+                  <div className="p-2.5 bg-white rounded-2xl shadow-xl inline-block">
+                    {matchData.payment.customQrImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={matchData.payment.customQrImage} alt="QR" className="w-44 h-44 object-contain rounded-xl block" />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={generateVietQRUrl({
+                          bankCode: matchData.payment.bankCode,
+                          accountNumber: matchData.payment.accountNumber,
+                          amount: matchData.costPerPerson,
+                          description: generateTransferNote(matchData.name, paymentModal.name),
+                          accountName: matchData.payment.accountHolder,
+                        })}
+                        alt="VietQR"
+                        className="w-44 block"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Bank info */}
+              <div className="space-y-2">
+                {matchData.payment.bankName && (
+                  <div className="flex items-center justify-between bg-gray-800/60 rounded-xl px-4 py-2.5">
+                    <span className="text-xs text-gray-400">🏦 Ngân hàng</span>
+                    <span className="text-sm text-white font-semibold">{matchData.payment.bankName}</span>
+                  </div>
+                )}
+                {matchData.payment.accountNumber && (
+                  <div className="flex items-center justify-between bg-gray-800/60 rounded-xl px-4 py-2.5">
+                    <span className="text-xs text-gray-400">💳 Số tài khoản</span>
+                    <button
+                      className="text-sm text-white font-mono font-bold tracking-wider hover:text-emerald-400 transition-colors"
+                      onClick={() => { navigator.clipboard.writeText(matchData.payment.accountNumber); toast.success('Đã copy STK!'); }}
+                    >
+                      {matchData.payment.accountNumber}
+                    </button>
+                  </div>
+                )}
+                {matchData.payment.accountHolder && (
+                  <div className="flex items-center justify-between bg-gray-800/60 rounded-xl px-4 py-2.5">
+                    <span className="text-xs text-gray-400">👤 Chủ tài khoản</span>
+                    <span className="text-sm text-white font-semibold">{matchData.payment.accountHolder}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between bg-gray-800/60 rounded-xl px-4 py-2.5">
+                  <span className="text-xs text-gray-400">📝 Nội dung CK</span>
+                  <button
+                    className="text-xs text-white font-mono hover:text-emerald-400 transition-colors text-right"
+                    onClick={() => { navigator.clipboard.writeText(generateTransferNote(matchData.name, paymentModal.name)); toast.success('Đã copy nội dung!'); }}
+                  >
+                    {generateTransferNote(matchData.name, paymentModal.name)}
+                  </button>
+                </div>
+              </div>
+
+              {/* Confirm button */}
+              {paymentModal.hasPaid ? (
+                <div className="flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30">
+                  <CheckCircle size={18} className="text-emerald-400" />
+                  <span className="text-emerald-400 font-semibold text-sm">Đã xác nhận chuyển khoản</span>
+                </div>
+              ) : (
+                <button
+                  onClick={() => handleConfirmPayment(paymentModal)}
+                  disabled={isConfirmingPayment}
+                  className="w-full py-3.5 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-60"
+                  style={{ background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})`, boxShadow: `0 8px 24px ${primaryColor}40` }}
+                >
+                  {isConfirmingPayment ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <CheckCircle size={16} />
+                  )}
+                  {isConfirmingPayment ? 'Đang xác nhận...' : '✅ Tôi đã chuyển khoản'}
+                </button>
+              )}
+
+              <p className="text-center text-xs text-gray-500">
+                Admin sẽ kiểm tra và xác nhận thanh toán của bạn
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

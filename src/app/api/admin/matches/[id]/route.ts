@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getMatchById, updateMatch, deleteMatch, getParticipants, calculateCosts } from '@/lib/store';
 import type { ApiResponse, MatchWithParticipants } from '@/lib/types';
 
+
 // GET /api/admin/matches/[id]
 export async function GET(
   _request: Request,
@@ -43,7 +44,11 @@ export async function PATCH(
         { status: 404 }
       );
     }
-    return NextResponse.json<ApiResponse<typeof updated>>({ success: true, data: updated });
+    // Return full MatchWithParticipants so AdminDashboard state stays consistent
+    const participants = await getParticipants(id);
+    const { totalCost, costPerPerson } = calculateCosts(updated, participants.length);
+    const data: MatchWithParticipants = { ...updated, participants, totalCost, costPerPerson };
+    return NextResponse.json<ApiResponse<MatchWithParticipants>>({ success: true, data });
   } catch {
     return NextResponse.json<ApiResponse<null>>(
       { success: false, error: 'Failed to update match' },

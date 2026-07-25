@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Plus, LogOut, Trophy, Users, Activity, Calendar, MapPin,
-  ExternalLink, Copy, Pencil, Trash2, Eye, EyeOff, RefreshCw
+  ExternalLink, Copy, Pencil, Trash2, Eye, EyeOff, RefreshCw,
+  ChevronDown, ChevronUp, Upload, UserPlus, X
 } from 'lucide-react';
 import Card, { StatCard } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -23,7 +24,33 @@ export default function AdminDashboard() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editMatch, setEditMatch] = useState<Match | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
+  const [expandedMatchIds, setExpandedMatchIds] = useState<Set<string>>(new Set());
+  // bulk import: matchId -> textarea text
+  const [bulkTexts, setBulkTexts] = useState<Record<string, string>>({});
+  const [isBulkImporting, setIsBulkImporting] = useState<Record<string, boolean>>({});
+
+  const toggleExpanded = (id: string) => {
+    setExpandedMatchIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const parseBulkNames = (text: string): string[] =>
+    text
+      // Split on comma, newline, semicolon, pipe, or standalone brackets []
+      .split(/[,\n;|]+/)
+      .map(s =>
+        s
+          // Strip leading numbering like "1.", "1)", "1-", "- "
+          .replace(/^\s*\d+[.)\-]\s*/, '')
+          // Strip surrounding brackets [] or ()
+          .replace(/^[\[({]|[\])}]$/g, '')
+          .trim()
+      )
+      .filter(Boolean);
 
   const getAuthHeaders = useCallback(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : '';
@@ -115,6 +142,59 @@ export default function AdminDashboard() {
       }
     } catch {
       toast.error('Lỗi khi cập nhật trạng thái');
+    }
+  };
+
+  const handleDeleteParticipant = async (matchId: string, participantId: string, name: string) => {
+    if (!confirm(`Xóa "${name}" khỏi danh sách?`)) return;
+    try {
+      const res = await fetch(`/api/admin/matches/${matchId}/participants/${participantId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMatches(prev => prev.map(m => {
+          if (m.id !== matchId) return m;
+          const participants = m.participants.filter(p => p.id !== participantId);
+          const { totalCost, costPerPerson } = { totalCost: m.totalCost, costPerPerson: participants.length > 0 ? Math.ceil(m.totalCost / participants.length) : 0 };
+          return { ...m, participants, costPerPerson };
+        }));
+        toast.success(`Đã xóa ${name}`);
+      } else {
+        toast.error('Xóa thất bại!');
+      }
+    } catch {
+      toast.error('Lỗi kết nối!');
+    }
+  };
+
+  const handleBulkImport = async (matchId: string) => {
+    const text = bulkTexts[matchId] || '';
+    const names = parseBulkNames(text);
+    if (names.length === 0) { toast.error('Vui lòng nhập ít nhất 1 tên!'); return; }
+    setIsBulkImporting(prev => ({ ...prev, [matchId]: true }));
+    try {
+      const res = await fetch(`/api/admin/matches/${matchId}/participants/bulk`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const { added, skipped, participants, totalCost, costPerPerson } = data.data;
+        setMatches(prev => prev.map(m =>
+          m.id !== matchId ? m : { ...m, participants, totalCost, costPerPerson }
+        ));
+        setBulkTexts(prev => ({ ...prev, [matchId]: '' }));
+        toast.success(`✅ Đã thêm ${added.length} người${skipped.length > 0 ? `, bỏ qua ${skipped.length} trùng tên` : ''}`);
+      } else {
+        toast.error(data.error || 'Import thất bại!');
+      }
+    } catch {
+      toast.error('Lỗi kết nối!');
+    } finally {
+      setIsBulkImporting(prev => ({ ...prev, [matchId]: false }));
     }
   };
 
@@ -231,7 +311,7 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap gap-2 mb-4">
+                  <div className="flex flex-wrap gap-2 mb-3">
                     <Button size="sm" variant="ghost" onClick={() => copyLink(match.id)} leftIcon={<Copy size={13} />}>
                       Copy link
                     </Button>
@@ -252,51 +332,89 @@ export default function AdminDashboard() {
                     </Button>
                   </div>
 
-                  {/* Participants Section */}
-                  <div className="border-t border-gray-800/50 pt-4">
-                    <div 
-                      className="flex items-center justify-between cursor-pointer hover:bg-gray-800/30 p-2 -mx-2 rounded-lg transition-colors"
-                      onClick={() => setExpandedMatchId(expandedMatchId === match.id ? null : match.id)}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Users size={16} className="text-gray-400" />
-                        <span className="font-semibold text-sm">Danh sách đăng ký</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="text-gray-400">Đã đóng:</span>
-                        <span className="font-bold text-emerald-400">
-                          {match.participants.filter(p => p.hasPaid).length}/{match.participants.length}
-                        </span>
-                      </div>
+                  {/* Participants toggle button — only expands THIS card */}
+                  <button
+                    onClick={() => toggleExpanded(match.id)}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-gray-700/40 hover:border-emerald-500/30 hover:bg-gray-800/40 transition-all group"
+                  >
+                    <div className="flex items-center gap-2 text-sm text-gray-400 group-hover:text-white transition-colors">
+                      <Users size={14} />
+                      <span>Danh sách đăng ký</span>
                     </div>
-                    
-                    {expandedMatchId === match.id && (
-                      <div className="mt-3 space-y-2">
-                        {match.participants.length === 0 ? (
-                          <p className="text-xs text-gray-500 text-center py-2">Chưa có người đăng ký</p>
-                        ) : (
-                          <ul className="space-y-1">
-                            {match.participants.map(p => (
-                              <li key={p.id} className="flex items-center justify-between p-2 rounded-lg bg-gray-800/40 border border-gray-700/30">
-                                <span className="text-sm font-medium">{p.name}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                        {match.participants.filter(p => p.hasPaid).length}/{match.participants.length} đã thu
+                      </span>
+                      {expandedMatchIds.has(match.id)
+                        ? <ChevronUp size={14} className="text-gray-400" />
+                        : <ChevronDown size={14} className="text-gray-400" />}
+                    </div>
+                  </button>
+
+                  {/* Participant list — only shown when expanded */}
+                  {expandedMatchIds.has(match.id) && (
+                    <div className="mt-2 space-y-3">
+                      {/* Bulk import — inline input group */}
+                      <div className="flex items-center bg-gray-800/60 border border-gray-700/40 rounded-xl overflow-hidden focus-within:border-emerald-500/50 transition-colors">
+                        <textarea
+                          value={bulkTexts[match.id] || ''}
+                          onChange={e => setBulkTexts(prev => ({ ...prev, [match.id]: e.target.value }))}
+                          placeholder="VD: Tú, Doanh, Sơn, Hùng..."
+                          rows={2}
+                          className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:outline-none resize-none leading-snug"
+                        />
+                        <button
+                          onClick={() => handleBulkImport(match.id)}
+                          disabled={isBulkImporting[match.id] || parseBulkNames(bulkTexts[match.id] || '').length === 0}
+                          title="Import danh sách"
+                          className="flex-shrink-0 self-stretch flex flex-col items-center justify-center gap-0.5 px-3 border-l border-gray-700/40 bg-emerald-600/20 hover:bg-emerald-600/40 disabled:opacity-30 disabled:cursor-not-allowed text-emerald-400 hover:text-emerald-300 transition-all"
+                        >
+                          {isBulkImporting[match.id]
+                            ? <span className="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+                            : <>
+                                <Upload size={14} />
+                                {parseBulkNames(bulkTexts[match.id] || '').length > 0 && (
+                                  <span className="text-[10px] font-bold leading-none">{parseBulkNames(bulkTexts[match.id] || '').length}</span>
+                                )}
+                              </>
+                          }
+                        </button>
+                      </div>
+
+                      {/* Participant list */}
+                      {match.participants.length === 0 ? (
+                        <p className="text-xs text-gray-500 text-center py-2">Chưa có người đăng ký</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {match.participants.map(p => (
+                            <li key={p.id} className="flex items-center justify-between p-2 rounded-lg bg-gray-800/40 border border-gray-700/30 group">
+                              <span className="text-sm font-medium flex-1">{p.name}</span>
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   onClick={() => handleTogglePaid(match.id, p.id)}
                                   className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
-                                    p.hasPaid 
-                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
+                                    p.hasPaid
+                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                                       : 'bg-gray-700 text-gray-300 border border-gray-600 hover:bg-gray-600'
                                   }`}
                                 >
                                   {p.hasPaid ? <CheckCircle2 size={14} /> : <Circle size={14} />}
                                   {p.hasPaid ? 'Đã thu' : 'Chưa thu'}
                                 </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                                <button
+                                  onClick={() => handleDeleteParticipant(match.id, p.id, p.name)}
+                                  title="Xóa người này"
+                                  className="opacity-0 group-hover:opacity-100 flex items-center justify-center w-6 h-6 rounded-md bg-red-500/10 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </Card>
               ))}
             </div>

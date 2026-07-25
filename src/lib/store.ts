@@ -71,7 +71,7 @@ export async function createMatch(data: Omit<Match, 'id' | 'createdAt' | 'update
 export async function updateMatch(id: string, data: Partial<Omit<Match, 'id' | 'createdAt'>>): Promise<Match | null> {
   const existing = await prisma.match.findUnique({ where: { id } });
   if (!existing) return null;
-  
+
   const updateData: any = {};
   if (data.name !== undefined) updateData.name = data.name;
   if (data.datetime !== undefined) updateData.datetime = new Date(data.datetime);
@@ -141,6 +141,44 @@ export async function addParticipant(matchId: string, name: string): Promise<Par
   } catch {
     return null;
   }
+}
+
+export async function bulkAddParticipants(
+  matchId: string,
+  names: string[]
+): Promise<{ added: Participant[]; skipped: string[]; failed: string[] }> {
+  const added: Participant[] = [];
+  const skipped: string[] = [];
+  const failed: string[] = [];
+
+  // Get existing participants once to avoid N+1 queries
+  const existing = await prisma.participant.findMany({
+    where: { matchId },
+    select: { name: true },
+  });
+  const existingNames = new Set(existing.map(p => p.name.toLowerCase()));
+
+  for (const rawName of names) {
+    const name = rawName.trim();
+    if (!name) continue;
+
+    if (existingNames.has(name.toLowerCase())) {
+      skipped.push(name);
+      continue;
+    }
+
+    try {
+      const p = await prisma.participant.create({
+        data: { matchId, name },
+      });
+      added.push(mapToParticipant(p));
+      existingNames.add(name.toLowerCase()); // prevent dups within same batch
+    } catch {
+      failed.push(name);
+    }
+  }
+
+  return { added, skipped, failed };
 }
 
 export async function removeParticipant(matchId: string, participantId: string): Promise<boolean> {
