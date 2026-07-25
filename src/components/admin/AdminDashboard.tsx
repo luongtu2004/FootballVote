@@ -393,42 +393,42 @@ export default function AdminDashboard() {
                               <span className="text-sm font-medium flex-1">{p.name}</span>
                               <div className="flex items-center gap-1.5">
                                 {deleteParticipantConfirmId === p.id ? (
-                                  <div className="flex items-center gap-1">
-                                    <span className="text-xs text-red-400 mr-1">Xóa?</span>
+                                  <div className="flex items-center gap-1.5 bg-red-500/10 p-1 rounded-lg border border-red-500/20">
+                                    <span className="text-[11px] uppercase tracking-wider font-bold text-red-400 px-1">Xóa?</span>
                                     <button
                                       onClick={() => setDeleteParticipantConfirmId(null)}
-                                      className="px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs font-medium transition-colors"
+                                      className="h-7 px-3 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold transition-colors border border-gray-700"
                                     >
                                       Hủy
                                     </button>
                                     <button
                                       onClick={() => handleDeleteParticipant(match.id, p.id, p.name)}
-                                      className="px-2 py-1 rounded bg-red-500 hover:bg-red-600 text-white text-xs font-medium transition-colors"
+                                      className="h-7 px-3 rounded-md bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition-colors shadow-lg shadow-red-500/20"
                                     >
-                                      Chắc chắn
+                                      Xóa ngay
                                     </button>
                                   </div>
                                 ) : (
-                                  <>
+                                  <div className="flex items-center gap-1.5 bg-gray-900/50 p-1 rounded-lg border border-gray-700/30">
                                     <button
                                       onClick={() => handleTogglePaid(match.id, p.id)}
-                                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                                      className={`flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-semibold transition-all ${
                                         p.hasPaid
                                           ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                          : 'bg-gray-700 text-gray-300 border border-gray-600 hover:bg-gray-600'
+                                          : 'bg-gray-800 text-gray-400 border border-gray-700 hover:text-gray-300 hover:bg-gray-700'
                                       }`}
                                     >
-                                      {p.hasPaid ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                                      {p.hasPaid ? <CheckCircle2 size={13} /> : <Circle size={13} />}
                                       {p.hasPaid ? 'Đã thu' : 'Chưa thu'}
                                     </button>
                                     <button
                                       onClick={() => setDeleteParticipantConfirmId(p.id)}
                                       title="Xóa người này"
-                                      className="flex items-center justify-center w-6 h-6 rounded-md bg-red-500/10 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all"
+                                      className="flex items-center justify-center h-7 w-7 rounded-md bg-gray-800 border border-gray-700 hover:border-red-500/30 hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-all"
                                     >
-                                      <X size={12} />
+                                      <X size={13} />
                                     </button>
-                                  </>
+                                  </div>
                                 )}
                               </div>
                             </li>
