@@ -24,6 +24,7 @@ export default function AdminDashboard() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editMatch, setEditMatch] = useState<Match | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deleteParticipantConfirmId, setDeleteParticipantConfirmId] = useState<string | null>(null);
   const [expandedMatchIds, setExpandedMatchIds] = useState<Set<string>>(new Set());
   // bulk import: matchId -> textarea text
   const [bulkTexts, setBulkTexts] = useState<Record<string, string>>({});
@@ -146,7 +147,6 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteParticipant = async (matchId: string, participantId: string, name: string) => {
-    if (!confirm(`Xóa "${name}" khỏi danh sách?`)) return;
     try {
       const res = await fetch(`/api/admin/matches/${matchId}/participants/${participantId}`, {
         method: 'DELETE',
@@ -166,6 +166,8 @@ export default function AdminDashboard() {
       }
     } catch {
       toast.error('Lỗi kết nối!');
+    } finally {
+      setDeleteParticipantConfirmId(null);
     }
   };
 
@@ -390,24 +392,44 @@ export default function AdminDashboard() {
                             <li key={p.id} className="flex items-center justify-between p-2 rounded-lg bg-gray-800/40 border border-gray-700/30 group">
                               <span className="text-sm font-medium flex-1">{p.name}</span>
                               <div className="flex items-center gap-1.5">
-                                <button
-                                  onClick={() => handleTogglePaid(match.id, p.id)}
-                                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
-                                    p.hasPaid
-                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                      : 'bg-gray-700 text-gray-300 border border-gray-600 hover:bg-gray-600'
-                                  }`}
-                                >
-                                  {p.hasPaid ? <CheckCircle2 size={14} /> : <Circle size={14} />}
-                                  {p.hasPaid ? 'Đã thu' : 'Chưa thu'}
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteParticipant(match.id, p.id, p.name)}
-                                  title="Xóa người này"
-                                  className="opacity-0 group-hover:opacity-100 flex items-center justify-center w-6 h-6 rounded-md bg-red-500/10 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all"
-                                >
-                                  <X size={12} />
-                                </button>
+                                {deleteParticipantConfirmId === p.id ? (
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-xs text-red-400 mr-1">Xóa?</span>
+                                    <button
+                                      onClick={() => setDeleteParticipantConfirmId(null)}
+                                      className="px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs font-medium transition-colors"
+                                    >
+                                      Hủy
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteParticipant(match.id, p.id, p.name)}
+                                      className="px-2 py-1 rounded bg-red-500 hover:bg-red-600 text-white text-xs font-medium transition-colors"
+                                    >
+                                      Chắc chắn
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <button
+                                      onClick={() => handleTogglePaid(match.id, p.id)}
+                                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                                        p.hasPaid
+                                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                          : 'bg-gray-700 text-gray-300 border border-gray-600 hover:bg-gray-600'
+                                      }`}
+                                    >
+                                      {p.hasPaid ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                                      {p.hasPaid ? 'Đã thu' : 'Chưa thu'}
+                                    </button>
+                                    <button
+                                      onClick={() => setDeleteParticipantConfirmId(p.id)}
+                                      title="Xóa người này"
+                                      className="opacity-0 group-hover:opacity-100 flex items-center justify-center w-6 h-6 rounded-md bg-red-500/10 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all"
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             </li>
                           ))}
